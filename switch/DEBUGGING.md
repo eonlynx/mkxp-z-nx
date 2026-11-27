@@ -51,6 +51,28 @@ own controller bindings, so deleting the file resets everything. With
 controls: using custom profile 'Lefty'
 ```
 
+## Clipped or missing text
+
+Switch builds default `fontHeightReporting` to `1` (rendered height), which
+avoids the bottom of fallback-font text being cut off in several games. If a
+game ships its own `mkxp.json` and explicitly sets it to `0`, change it to:
+
+```json
+"fontHeightReporting": 1
+```
+
+If a game asks for a font that is not present, put the `.ttf`/`.otf` in the
+game's `Fonts/` folder. `fontSub` can map a missing family to one you provide,
+for example:
+
+```json
+"fontSub": ["Arial>Liberation Sans"]
+```
+
+If the text is still too tall for its window, try `"fontScale": 0.9` or, as a
+last resort, `"fontHinting": 1`. These are game-side settings: put them in the
+game's `mkxp.json`, not in the NRO.
+
 ## Logs written on every launch
 
 ### `sdmc:/mkxpz_boot.log`

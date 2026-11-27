@@ -9,6 +9,7 @@ the mkxp-z port in this tree. The Switch port is by
 - devkitA64/libnx NRO;
 - static Ruby 3.1 with the standard library in the NRO RomFS;
 - game picker, touch input and controller profiles;
+- ZIP games: unpack to `Games/<name>/`, remove the ZIP, then launch;
 - SD-root ZIP with no game content.
 
 The build and host-side checks completed. A physical-Switch run is still
@@ -44,8 +45,8 @@ Ninja finished with `rc=0`.
 
 | Artifact | Size | SHA-256 |
 | :--- | ---: | :--- |
-| `mkxp-z.nro` | 30,742,496 bytes | `2EB11CB5CF9EA82AE5BF5503278FAD0F7DCFDE05BC6A3761DEDB6FC54D68F531` |
-| `mkxp-z-Switch.zip` | 12,644,227 bytes | `E7F2E056974DA9BF211643B1644600F2FB2F928D52404BC5C6449FB5611F7113` |
+| `mkxp-z.nro` | 30,763,600 bytes | `132011DD9C39658D3D61097452C5C6BEE20718BAABBADB30997BB92A1F6A3006` |
+| `mkxp-z-Switch.zip` | 12,660,815 bytes | `67AB2B7B59CA0536E074A419ACB92C2C319595D4C5141B7355354A9BA0C8667C` |
 
 The ZIP contains only:
 
@@ -61,9 +62,9 @@ No ROM, game data, save, extracted asset or test payload is included.
 ## NRO checks
 
 - NRO header magic `NRO0` at offset `0x10`.
-- NRO code size field: 23,822,336 bytes.
-- File size: 30,742,496 bytes (code plus NACP/icon/RomFS assets).
-- Build ID: `e28a30443b48eba48dc3255e0ec11b4fab26b0e4000000000000000000000000`.
+- NRO code size field: 23,842,816 bytes.
+- File size: 30,763,600 bytes (code plus NACP/icon/RomFS assets).
+- Build ID: `415e6e158a839b59d6f6e533d0f6a20f4d50fd30000000000000000000000000`.
 - NACP title: `mkxp-z (Switch port)`; version: `2.4.2`.
 - RomFS contains the Switch preload scripts.
 - RomFS contains the Ruby 3.1 standard library (`rbconfig.rb` and
@@ -90,11 +91,17 @@ functions with bad lsl-after-read_tp: 0
 - Ruby static extensions and `extinit.a` link into the NRO.
 - `switch/nro/make_nro.py` copies the Ruby stdlib into the RomFS.
 - `src/main.cpp` exposes the stdlib through `RUBYLIB`.
+- The picker lists `.zip` files and `switch_gamepicker.cpp` unpacks them through
+  PhysicsFS, moves the result to `Games/<name>/`, and deletes the ZIP only after
+  the folder and its `Game.ini` are complete.
+- Switch builds default `fontHeightReporting` to 1, avoiding the bottom clipping
+  seen with fallback fonts; a game's `mkxp.json` can still override it.
 
 ## Not yet verified
 
 - Boot on a retail Switch through hbmenu (title takeover).
 - Game picker, touch, controller profiles and game launch on hardware.
+- ZIP extraction, wrapper-folder flattening and ZIP deletion on hardware.
 - Audio output, OpenGL context creation, dock/undock and HOME/sleep behavior.
 - Large Essentials game memory use on hardware.
 - A game with an actual save file.

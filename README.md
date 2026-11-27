@@ -59,7 +59,7 @@ inside the NRO's RomFS; games only need their own folder.
 | | What to expect |
 | :--- | :--- |
 | Native Switch homebrew | A libnx `.nro` built with devkitA64, SDL2, OpenAL Soft and the mkxp-z engine. No emulator. |
-| Game picker | Lists every folder under `sdmc:/switch/mkxp-z/Games/` that contains a `Game.ini`, sorted by most recently played. |
+| Game picker | Lists every folder under `sdmc:/switch/mkxp-z/Games/` with a `Game.ini`, plus `.zip` games. Choosing a ZIP unpacks it to `Games/<name>/` with a progress bar, removes the ZIP, then launches the folder. |
 | Ruby runtime | Ruby 3.1 linked statically, including the C extensions and the Ruby standard library packed into the NRO RomFS. |
 | Full-screen rendering | Desktop OpenGL 4.3 compatibility context by default; OpenGL ES 2.0 is available as an opt-in build. |
 | Controller and touch | Switch pad input, touch scrolling, and editable controller profiles from the picker. |
@@ -83,11 +83,12 @@ switch/
 ```
 
 1. Extract the `switch` folder to the **root** of the SD card.
-2. Put each game in its own folder:
+2. Put each game in its own folder, or drop a `.zip` directly under `Games/`:
 
    ```text
    sdmc:/switch/mkxp-z/Games/My Game/Game.ini
    sdmc:/switch/mkxp-z/Games/My Game/Data/...
+   sdmc:/switch/mkxp-z/Games/My Game.zip
    ```
 
 3. On the Switch, hold **R** while opening any installed game to start the
@@ -96,6 +97,14 @@ switch/
 
 A `mkxp.json` next to the game's `Game.ini` is read as usual. The game keeps its
 own save files; mkxp-z does not ship or manage saves.
+
+### ZIP games
+
+Selecting a `.zip` in the picker shows a progress bar, unpacks it to
+`sdmc:/switch/mkxp-z/Games/<name>/`, deletes the ZIP and then starts the game.
+The extracted folder stays there and works like any normal game folder on the
+next launch. Keep enough free space for the ZIP plus the extracted game during
+the first unpack. A folder with the same name must not already exist.
 
 ### Updating
 
@@ -157,6 +166,7 @@ crash reports and the flag files.
 | Switch release package | Complete; checked on the host |
 | Ruby 3.1 static extensions and stdlib | Linked/packed and verified in the NRO RomFS |
 | Game picker, touch and controller profiles | Implemented |
+| ZIP games (unpack, delete and launch) | Implemented; hardware test pending |
 | Fast-forward, cache GC and preload scripts | Implemented |
 | Hardware boot and game test | Pending |
 | Desktop mkxp-z builds | Unchanged |
@@ -190,6 +200,7 @@ hashes, is in
 | [switch/DEBUGGING.md](switch/DEBUGGING.md) | Logs, tracing, controller profiles, crashes and `addr2line`. |
 | [docs/SWITCH.md](docs/SWITCH.md) | Runtime architecture: NRO, RomFS, Ruby, game picker and platform layer. |
 | [switch/FINAL_AUDIT_2026-11-27.md](switch/FINAL_AUDIT_2026-11-27.md) | Build audit, hashes and verification record. |
+| [RELEASE_NOTES_SWITCH_v1.1.0.md](RELEASE_NOTES_SWITCH_v1.1.0.md) | GitHub release notes for v1.1.0. |
 | [CHANGELOG.md](CHANGELOG.md) | Changes since the previous Switch build. |
 | [AI_DISCLOSURE.md](AI_DISCLOSURE.md) | AI-assisted development disclosure. |
 | [README-desktop.md](README-desktop.md) | Upstream desktop documentation for Windows, Linux and macOS. |

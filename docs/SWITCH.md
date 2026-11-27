@@ -57,6 +57,10 @@ The picker is implemented in `switch/switch_gamepicker.cpp` and
 `switch/switch_pickerui.cpp`.
 
 - Games live in `sdmc:/switch/mkxp-z/Games/<folder>/Game.ini`.
+- A `.zip` directly in `Games/` is listed as a game. Selecting it extracts the
+  archive to `Games/<zip name>/` with a progress screen, deletes the ZIP and
+  launches the extracted folder. The ZIP is kept if extraction fails, and an
+  existing folder with the same name blocks the operation.
 - The `Game.ini` name is matched case-insensitively.
 - A `Game.ini` directly in `Games/` is accepted as the single legacy game when
   no game subfolders exist.

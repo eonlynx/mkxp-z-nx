@@ -190,7 +190,14 @@ void Config::read(int argc, char *argv[]) {
         {"fontScale", 0.0f},
         {"fontKerning", true},
         {"fontHinting", 3}, // TTF_HINTING_NONE
+#ifdef __SWITCH__
+        // RGSS's nominal height clips the bottom of fallback-font text on
+        // several Switch games. Report the rendered height instead; games can
+        // still override this in their own mkxp.json.
+        {"fontHeightReporting", 1},
+#else
         {"fontHeightReporting", 0},
+#endif
         {"fontOutlineCrop", true},
         {"rubyLoadpath", json::array({})},
         {"JITEnable", false},

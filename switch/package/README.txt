@@ -22,6 +22,14 @@ Games
 Each game must have a Game.ini in its own folder under:
   sdmc:/switch/mkxp-z/Games/
 
+You can also drop a game ZIP directly in Games/:
+  sdmc:/switch/mkxp-z/Games/My Game.zip
+
+Selecting the ZIP in the picker shows a progress bar, unpacks it to
+  sdmc:/switch/mkxp-z/Games/My Game/
+deletes the ZIP and then starts the game. Keep free space for the ZIP plus
+the extracted folder during the first unpack.
+
 A mkxp.json next to that Game.ini is read as usual. Do not put game files
 inside the NRO; keep each game in its own folder under Games/.
 

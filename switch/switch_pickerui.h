@@ -23,3 +23,10 @@ MemoryWarning pickerMemoryWarning();
 // and the chosen index. Returns PICKER_UNAVAILABLE, before touching the
 // display, if its font or canvas cannot be set up.
 PickerResult pickerUiRun(const std::vector<PickerGame> &games, int &sel);
+
+// Framebuffer-based extraction/loading screen. Returns false when the
+// framebuffer or shared font cannot be initialized; the caller can then use
+// the libnx console fallback.
+bool pickerProgressBegin(const std::string &gameName);
+void pickerProgressUpdate(int percent, const std::string &detail);
+void pickerProgressEnd();

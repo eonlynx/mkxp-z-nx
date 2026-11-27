@@ -1042,4 +1042,124 @@ PickerResult pickerUiRun(const std::vector<PickerGame> &games, int &sel) {
     return result;
 }
 
+namespace {
+
+struct ProgressScreen {
+    Framebuffer fb{};
+    SDL_Surface *canvas = NULL;
+    Fonts fonts;
+    std::string name;
+    bool active = false;
+    bool ttf = false;
+};
+
+ProgressScreen progressScreen;
+
+void drawProgressScreen(int percent, const std::string &detail) {
+    if (!progressScreen.active)
+        return;
+    if (percent < 0)
+        percent = 0;
+    if (percent > 100)
+        percent = 100;
+
+    SDL_Surface *canvas = progressScreen.canvas;
+    SDL_FillRect(canvas, NULL, mapRgb(canvas, BG));
+
+    std::string title = "Loading " + progressScreen.name + "...";
+    drawText(canvas, progressScreen.fonts.title,
+             fitText(progressScreen.fonts.title, title, SCREEN_W - 220),
+             TEXT, SCREEN_W / 2, SCREEN_H / 2 - 112, CENTER);
+    drawText(canvas, progressScreen.fonts.medium,
+             fitText(progressScreen.fonts.medium, detail, SCREEN_W - 240),
+             TEXT_DIM, SCREEN_W / 2, SCREEN_H / 2 - 28, CENTER);
+
+    const int barW = 720, barH = 16;
+    const int x = (SCREEN_W - barW) / 2, y = SCREEN_H / 2 + 44;
+    SDL_Rect outline = {x - 2, y - 2, barW + 4, barH + 4};
+    SDL_Rect background = {x, y, barW, barH};
+    SDL_Rect fill = {x, y, barW * percent / 100, barH};
+    SDL_FillRect(canvas, &outline, mapRgb(canvas, LINE));
+    SDL_FillRect(canvas, &background, mapRgb(canvas, TILE_BG));
+    if (fill.w > 0)
+        SDL_FillRect(canvas, &fill, mapRgb(canvas, ACCENT));
+
+    char value[16];
+    snprintf(value, sizeof(value), "%d%%", percent);
+    drawText(canvas, progressScreen.fonts.small, value, TEXT,
+             SCREEN_W / 2, y + barH + 18, CENTER);
+
+    present(progressScreen.fb, canvas);
+}
+
+} // namespace
+
+bool pickerProgressBegin(const std::string &gameName) {
+    if (progressScreen.active)
+        pickerProgressEnd();
+
+    if (R_FAILED(plInitialize(PlServiceType_User)))
+        return false;
+
+    PlFontData font;
+    if (R_SUCCEEDED(plGetSharedFontByType(&font, PlSharedFontType_Standard)) &&
+        TTF_Init() == 0) {
+        progressScreen.ttf = true;
+        progressScreen.fonts.small = openSharedFont(font, 22);
+        progressScreen.fonts.medium = openSharedFont(font, 28);
+        progressScreen.fonts.title = openSharedFont(font, 34);
+        progressScreen.canvas = SDL_CreateRGBSurfaceWithFormat(
+            0, SCREEN_W, SCREEN_H, 32, SDL_PIXELFORMAT_RGBA32);
+    }
+
+    bool ok = progressScreen.fonts.small && progressScreen.fonts.medium &&
+        progressScreen.fonts.title && progressScreen.canvas &&
+        R_SUCCEEDED(framebufferCreate(&progressScreen.fb, nwindowGetDefault(),
+                                      SCREEN_W, SCREEN_H,
+                                      PIXEL_FORMAT_RGBA_8888, 2));
+    if (ok) {
+        framebufferMakeLinear(&progressScreen.fb);
+        progressScreen.name = gameName;
+        progressScreen.active = true;
+        drawProgressScreen(5, "Scanning ZIP...");
+    } else {
+        if (progressScreen.canvas)
+            SDL_FreeSurface(progressScreen.canvas);
+        progressScreen.canvas = NULL;
+        for (TTF_Font *f : {progressScreen.fonts.small, progressScreen.fonts.medium,
+                            progressScreen.fonts.title})
+            if (f)
+                TTF_CloseFont(f);
+        progressScreen.fonts = Fonts{};
+        if (progressScreen.ttf)
+            TTF_Quit();
+        progressScreen.ttf = false;
+        plExit();
+    }
+    return ok;
+}
+
+void pickerProgressUpdate(int percent, const std::string &detail) {
+    drawProgressScreen(percent, detail);
+}
+
+void pickerProgressEnd() {
+    if (!progressScreen.active)
+        return;
+    progressScreen.active = false;
+    framebufferClose(&progressScreen.fb);
+    SDL_FreeSurface(progressScreen.canvas);
+    progressScreen.canvas = NULL;
+    for (TTF_Font *f : {progressScreen.fonts.small, progressScreen.fonts.medium,
+                        progressScreen.fonts.title})
+        if (f)
+            TTF_CloseFont(f);
+    progressScreen.fonts = Fonts{};
+    if (progressScreen.ttf)
+        TTF_Quit();
+    progressScreen.ttf = false;
+    plExit();
+    progressScreen.name.clear();
+}
+
 #endif // __SWITCH__
