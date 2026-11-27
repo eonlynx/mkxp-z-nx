@@ -30,6 +30,7 @@ custom_target(
         python, files('make_nro.py'), find_program('elf2nro'),
         '@INPUT0@', '@INPUT1@', '@INPUT2@', '@OUTPUT@', '@PRIVATE_DIR@',
         meson.project_source_root() / 'switch' / 'romfs-root',
+        ruby_build_dir / 'dist' / 'lib' / 'ruby' / (get_option('mri_version') + '.0'),
         files('../../scripts/preload/win32_wrap.rb'),
     ],
     depend_files: romfs_files,

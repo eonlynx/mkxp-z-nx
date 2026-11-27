@@ -829,19 +829,19 @@ if sdl2_ttf.type_name() == 'internal'
 elif meson.get_compiler('c').compiles('''
     #include <SDL_ttf.h>
     int main(void) {
-        TTF_Font *font = TTF_OpenFont("", 0);
+        struct _TTF_Font *font = NULL;
         return font != NULL;
     }
-''', name: 'TTF_Font test', dependencies: sdl2_ttf)
-    global_args += '-DMKXPZ_TTF_FONT=TTF_Font'
+''', name: '_TTF_Font struct test', dependencies: sdl2_ttf)
+    global_args += '-DMKXPZ_TTF_FONT=_TTF_Font'
 elif meson.get_compiler('c').compiles('''
     #include <SDL_ttf.h>
     int main(void) {
-        _TTF_Font *font = TTF_OpenFont("", 0);
+        struct TTF_Font *font = NULL;
         return font != NULL;
     }
-''', name: '_TTF_Font test', dependencies: sdl2_ttf)
-    global_args += '-DMKXPZ_TTF_FONT=_TTF_Font'
+''', name: 'TTF_Font struct test', dependencies: sdl2_ttf)
+    global_args += '-DMKXPZ_TTF_FONT=TTF_Font'
 else
     error('failed to determine the name of the TTF_Font type')
 endif

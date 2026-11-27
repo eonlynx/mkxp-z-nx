@@ -346,6 +346,11 @@ int main(int argc, char *argv[]) {
         // Debug tracing only: logs what each slow frame spent its time on
         "romfs:/preload/perf_trace.rb",
     });
+
+    // Ruby's standard library is packed into the NRO's RomFS. RUBYLIB is
+    // read by ruby_init() and prepended to $LOAD_PATH.
+    mkxp_setenv("RUBYLIB",
+        "romfs:/ruby/3.1.0:romfs:/ruby/3.1.0/aarch64-elf");
 #endif
 
 #if defined(__WIN32__)
