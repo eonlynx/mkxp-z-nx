@@ -1,91 +1,196 @@
-# mkxp-z for Nintendo Switch
+# Build and package mkxp-z for Nintendo Switch
 
-A homebrew (`.nro`) build of mkxp-z for the Nintendo Switch, using devkitPro's
-devkitA64 toolchain and libnx. It runs RPG Maker XP/VX/VX Ace games, such as
-Pokémon Essentials fan games, from the SD card.
+This is the developer-facing guide for the Switch `.nro`, whose port is by
+[GQster](https://github.com/GQster/mkxp-zSwitchPort). For the player-facing
+install and controls, see [README.md](../README.md). For the runtime
+architecture, see [docs/SWITCH.md](../docs/SWITCH.md).
 
-## Building
+## Current output
 
-The port builds like any other mkxp-z cross build, with devkitPro's
-devkitA64, libnx and switch-tools (e.g. the `devkitpro/devkita64` Docker
-image), Meson, CMake, Ruby and bison:
+| Artifact | Path |
+| :--- | :--- |
+| Executable | `build/switch/nro/mkxp-z.nro` |
+| NACP | `build/switch/nro/mkxp-z.nacp` |
+| ELF | `build/mkxp-z.cortex-a57` |
+| Package | `switch/mkxp-z.nro` beside `switch/mkxp-z/` in the release ZIP |
+
+The current build is recorded in
+[FINAL_AUDIT_2026-11-27.md](FINAL_AUDIT_2026-11-27.md). The NRO is built and
+packaged; a physical-Switch run is still pending.
+
+## Requirements
+
+Use devkitPro on MSYS2 (Windows) or the `devkitpro/devkita64` Docker image on
+Linux/macOS. The build needs:
+
+- devkitA64, libnx and switch-tools (`elf2nro`, `nacptool`);
+- Switch portlibs: SDL2, SDL2_image, SDL2_ttf, FreeType, zlib and OpenAL Soft;
+- Meson and Ninja;
+- Python 3, CMake, Ruby, Bison and a host C/C++ compiler for the optional unit
+  tests.
+
+On MSYS2/devkitPro, the portlibs are the `switch-*` packages. The build uses
+system SDL2_image/SDL2_ttf/FreeType/zlib to avoid building the vendored
+libjxl/libavif stack:
 
 ```bash
-meson setup --cross-file switch/switch.ini --buildtype release build
-ninja -C build          # build/switch/nro/mkxp-z.nro
-meson test -C build     # unit tests, run on the build machine
+pacman -S --needed \
+  switch-sdl2 switch-sdl2_image switch-sdl2_ttf switch-freetype switch-zlib \
+  switch-openal-soft meson ninja cmake ruby bison python
 ```
 
-The tests (`switch/tests/`) need a native C++ compiler and SDL2's development
-files (e.g. `g++ libsdl2-dev pkg-config`); without them they're skipped.
+Package names vary slightly between devkitPro images; install the equivalents
+if a name is not found.
 
-`switch/switch.ini` takes SDL2 and OpenAL from devkitPro's portlibs, since
-they use the system APIs; everything else comes from mkxp-z's subprojects, as
-on other platforms. Ruby and PhysFS get small Switch patches
-(`subprojects/packagefiles/ruby-3.1-switch.patch`, `physfs-switch.patch`),
-each behind `__SWITCH__`. `switch/nro/` packages the executable as a `.nro`
-with a RomFS made of `switch/romfs-root/` and `scripts/preload/win32_wrap.rb`.
+## Build on Windows (devkitPro MSYS2)
 
-To build in Docker, start a shell in devkitPro's image, install the same
-packages as the CI job (`.github/workflows/autobuild.yml`), then run the
-commands above:
+Open the devkitPro MSYS2 shell, then:
+
+```bash
+export DEVKITPRO=/opt/devkitpro
+export DEVKITARM=/opt/devkitpro/devkitARM
+export DEVKITA64=/opt/devkitpro/devkitA64
+export YACC=C:/devkitPro/msys2/usr/bin/bison.exe
+export PATH=/opt/devkitpro/msys2/mingw64/bin:/opt/devkitpro/msys2/usr/bin:/opt/devkitpro/tools/bin:/opt/devkitpro/devkitA64/bin:/opt/devkitpro/devkitARM/bin:/opt/devkitpro/portlibs/switch/bin:$PATH
+
+cd /c/path/to/mkxp-zSwitchPort
+meson setup --cross-file switch/switch.ini --buildtype release build \
+  -Dsdl_image_system=enabled -Dsdl_ttf_system=enabled \
+  -Dfreetype_system=enabled -Dzlib_system=enabled
+ninja -C build -j8
+```
+
+The first configure builds the Ruby 3.1 subproject, so it can take several
+minutes. The executable appears at:
+
+```text
+build/switch/nro/mkxp-z.nro
+```
+
+If you change `meson.build`, Ninja may reconfigure and rebuild Ruby. Keep
+`YACC` exported for that pass; the port's Ruby patches include a fallback to
+the devkitPro Bison path.
+
+## Build with Docker
+
+From a Linux/macOS host:
 
 ```bash
 docker run --rm -it -v "$PWD":/src -w /src devkitpro/devkita64:20251117 bash
-apt update && apt install -y bison git ruby python3-pip g++ libsdl2-dev pkg-config
-pip3 install --break-system-packages meson
 ```
 
-`switch/find_bad_tls.py` checks a disassembly of the ELF for devkitA64's
-soft-TLS miscompile, which the cross file avoids with `-ftls-model=local-exec`
-(CI runs it too):
+Inside the container:
 
 ```bash
-/opt/devkitpro/devkitA64/bin/aarch64-none-elf-objdump -d build/mkxp-z.cortex-a57 > dis.txt
-python3 switch/find_bad_tls.py dis.txt
+apt update
+apt install -y bison git ruby python3-pip g++ libsdl2-dev pkg-config
+pip3 install --break-system-packages meson
+apt install -y --no-install-recommends ninja-build cmake
+
+meson setup --cross-file switch/switch.ini --buildtype release build \
+  -Dsdl_image_system=enabled -Dsdl_ttf_system=enabled \
+  -Dfreetype_system=enabled -Dzlib_system=enabled
+ninja -C build -j8
 ```
 
-## Installing and playing
+The `libsdl2-dev`/`pkg-config` packages are only for the host-side unit tests;
+the Switch binaries themselves come from devkitPro's portlibs.
 
-1. Copy `build/switch/nro/mkxp-z.nro` to the SD card as `/switch/mkxp-z.nro`.
-2. Put each game in its own folder under `/switch/mkxp-z/Games/`, with its
-   `Game.ini`. A `mkxp.json` in the game folder is read as usual.
-3. Start the Homebrew Menu by holding R while launching a game, not from the
-   Album: the Album gives homebrew too little memory for large games.
-4. Pick a game. Closing it returns to the picker; B in the picker exits. In
-   handheld mode you can also tap a game to select it, tap it again to start
-   it, and drag the row to scroll.
-5. In a game, ZL soft resets after a Yes/No prompt, from any screen. On a
-   Pokémon Essentials map it returns to the title at once; anywhere else it
-   does what F12 does in RPG Maker and reloads the game's scripts, unless the
-   game turns that off with `"enableReset": false` in its `mkxp.json`.
+## Tests and checks
 
-The picker's Settings tile edits controller profiles. The system keyboard is
-used for text entry.
+The optional native tests are in `switch/tests/`:
 
-## Graphics
+```bash
+meson test -C build --print-errorlogs
+```
 
-The port uses desktop OpenGL by default: it asks SDL for a 4.3 compatibility
-context, under which the engine's existing GLSL 1.10 shaders run unchanged.
-OpenGL ES 2.0 remains available as an explicit opt-in: configure with
-`-Dgfx_backend=gles` (or set `SDL_OPENGL_ES_DRIVER=1`).
+They are built only when a native C++ compiler and native SDL2 development
+files are available.
 
-## Fast-forward
+The port also includes a disassembly check for devkitA64's soft-TLS
+miscompile:
 
-Games using Marin's "Better Fast-forward" script (Pokémon Fire Ash and many
-other Essentials games) show fast-forward at 60 fps, so frames line up with
-the screen's refreshes. In 40 fps games the script's own 2x and 3x stutter;
-here 3x stays 3x and 2x becomes 1.5x, the closest speed that spaces evenly.
-The game's own toggle button and settings still work. See
-`romfs-root/preload/fast_forward.rb`.
+```bash
+aarch64-none-elf-objdump -d build/mkxp-z.cortex-a57 > dis.txt
+python switch/find_bad_tls.py dis.txt
+```
 
-## Map transfers
+The current audit reports 4,279 thread-pointer calls and zero bad
+`lsl`-after-`read_tp` sequences. See
+[FINAL_AUDIT_2026-11-27.md](FINAL_AUDIT_2026-11-27.md).
 
-RPG Maker XP's built-in `RPG::Cache.clear`, which games call on map
-transfers, runs its full garbage collection incrementally (`cache_gc.rb`),
-so the pause is spread over the next few frames.
+## Packaging
 
-## Debugging
+The release is an SD-root ZIP:
 
-Every launch writes `sdmc:/mkxpz_log.txt`. See [DEBUGGING.md](DEBUGGING.md)
-for the other logs, the detailed tracing switch and crash reports.
+```text
+switch/
+  mkxp-z.nro
+  mkxp-z/
+    README.txt
+    LICENSE.txt
+    Games/
+      PUT GAMES HERE.txt
+```
+
+Create the staging tree from the build output and the tracked package files:
+
+```bash
+rm -rf package
+mkdir -p package/switch/mkxp-z/Games
+cp build/switch/nro/mkxp-z.nro package/switch/mkxp-z.nro
+cp switch/package/README.txt package/switch/mkxp-z/README.txt
+cp COPYING package/switch/mkxp-z/LICENSE.txt
+cp switch/package/Games/PUT\ GAMES\ HERE.txt package/switch/mkxp-z/Games/
+
+cd package
+zip -r ../mkxp-z-Switch.zip switch
+```
+
+Do not put games, ROMs, saves or extracted game assets in the ZIP. The
+`Games/` directory is a placeholder only.
+
+On Windows PowerShell, `Compress-Archive -Path package\switch -DestinationPath
+mkxp-z-Switch.zip` produces the same archive shape.
+
+## Build patches in this tree
+
+The Switch build is not a plain upstream configuration. The small patches that
+make it reproduce here are:
+
+| File | Purpose |
+| :--- | :--- |
+| `switch/switch.ini` | devkitA64/libnx cross file. |
+| `src/meson.build` | Detects devkitPro SDL2_ttf's `struct _TTF_Font` before `struct TTF_Font`. |
+| `subprojects/ruby-3_1_3/lib/mkmf.rb` | Cross-compile fixes: no MSYS `LD_LIBRARY_PATH=.;../..` prefix, shell execution for command lines, ELF link-test detection without `.exe`. |
+| `subprojects/ruby-3_1_3/ext/ripper/extconf.rb` | Falls back to devkitPro's absolute Bison path. |
+| `src/main.cpp` | Sets `RUBYLIB` to the Ruby stdlib in the NRO RomFS. |
+| `switch/nro/meson.build`, `switch/nro/make_nro.py` | Builds the NACP and stages the Ruby stdlib plus preload scripts into the NRO RomFS. |
+
+The vendored Ruby patches under `subprojects/packagefiles/` still apply as
+before; the files above are the additional fixes needed by the devkitPro MSYS2
+cross build.
+
+## Repository layout
+
+| Path | Purpose |
+| :--- | :--- |
+| `switch/switch.ini` | Cross-compilation settings. |
+| `switch/switch_main.cpp` | Startup, logging, CPU boost, OpenAL debug. |
+| `switch/switch_gamepicker.cpp` | Game discovery, launch and picker relaunch. |
+| `switch/switch_pickerui.cpp` | Picker UI, touch, profiles. |
+| `switch/switch_controls.cpp` | Switch input mapping. |
+| `switch/tests/` | Native unit tests for controls and touch. |
+| `switch/nro/` | NRO/NACP and RomFS packaging. |
+| `switch/package/` | Plain-text release README and `Games/` placeholder copied into the ZIP. |
+| `switch/romfs-root/preload/` | Switch Ruby preload scripts. |
+| `switch/find_bad_tls.py` | Soft-TLS disassembly audit. |
+| `docs/SWITCH.md` | Runtime architecture. |
+| `switch/DEBUGGING.md` | Logs and troubleshooting. |
+
+## Status and limits
+
+See the hardware checklist in
+[FINAL_AUDIT_2026-11-27.md](FINAL_AUDIT_2026-11-27.md) and the runtime limits in
+[docs/SWITCH.md](../docs/SWITCH.md#limits). The port is additive: the desktop
+mkxp-z build paths remain unchanged.

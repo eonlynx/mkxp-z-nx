@@ -1,0 +1,10 @@
+Put each RPG Maker game in its own folder here.
+
+Example:
+  sdmc:/switch/mkxp-z/Games/My Game/Game.ini
+  sdmc:/switch/mkxp-z/Games/My Game/Data/...
+  sdmc:/switch/mkxp-z/Games/My Game/Graphics/...
+
+The picker lists every subfolder that contains a Game.ini (any
+capitalization). A Game.ini directly in this Games folder is treated as the
+only game when there are no game subfolders.

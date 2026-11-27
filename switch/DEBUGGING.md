@@ -3,6 +3,11 @@
 This page covers the logs the Switch build writes, how to turn on the detailed
 ones, how to get them off the console, and how to read them.
 
+> See [README.md](../README.md) for installation, controls and the current
+> hardware status. The build and release guide is
+> [switch/README.md](README.md), and the current build record is
+> [FINAL_AUDIT_2026-11-27.md](FINAL_AUDIT_2026-11-27.md).
+
 ## Quick start
 
 1. Create an empty file named `debug.txt` in `sdmc:/switch/mkxp-z/` (next to

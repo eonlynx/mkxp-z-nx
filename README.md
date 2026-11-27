@@ -1,63 +1,207 @@
-# mkxp-z
+<div align="center">
+  <img src="switch/icon.jpg" alt="mkxp-z for Nintendo Switch" width="160">
 
-<p align="center"><b>
-  <a href="https://github.com/mkxp-z/mkxp-z/actions/workflows/autobuild.yml?query=event%3Apush">Automatic Builds</a>
-  ・
-  <a href="https://github.com/mkxp-z/mkxp-z/wiki">Documentation</a>
-  ・
-  <a href="https://matrix.to/#/#rpgmaker:mapleshrine.eu">Matrix Space</a>
-  ・
-  <a href="https://discord.gg/A8xHE8P">Discord server</a>
-</b></p>
+  <h1>mkxp-z for Nintendo Switch</h1>
 
-<p align=center>
-    <img src="screenshot.png?raw=true" width=512 height=412>
-</p>
+  <p>
+    <strong>RPG Maker on Switch.</strong><br>
+    A libnx homebrew port of <a href="https://github.com/mkxp-z/mkxp-z">mkxp-z</a>
+    that runs RPG Maker XP, VX and VX Ace games from the SD card.
+  </p>
 
-This is a fork of mkxp intended to be a little more than just a barebones recreation of RPG Maker. The original goal was successfully running games based on Pokemon Essentials, which is notoriously dependent on Windows APIs. I'd consider that mission accomplished.
+  <p>
+    Switch port by
+    <a href="https://github.com/GQster/mkxp-zSwitchPort">GQster</a>
+  </p>
 
-Despite the fact that it was made with Essentials games in mind, there is nothing connected to it contained in this repository, and it should still be compatible with anything that runs in the upstream version of MKXP. You can think of it as MKXP but a bit supercharged --  it should be able to run all but the most demanding of RGSS projects, given a bit of porting work.
+  <p>
+    <a href="#install">Install</a> ・
+    <a href="#features">Features</a> ・
+    <a href="#controls">Controls</a> ・
+    <a href="#status">Status</a> ・
+    <a href="#building">Building</a> ・
+    <a href="#documentation">Documentation</a>
+  </p>
+</div>
 
-It supports Windows, Linux (x86, ARM, and POWER), and both Intel and Apple Silicon versions of macOS.
+> [!IMPORTANT]
+> **No games, ROMs or saves are included.** You need your own legally obtained
+> RPG Maker game files. The release package contains only the homebrew
+> executable, documentation and an empty `Games` folder. This is unofficial
+> homebrew, not affiliated with Nintendo, Enterbrain or the RPG Maker rights
+> holders.
 
-mkxp-z is licensed under the GNU General Public License v2+. However, if you build mkxp-z with the `openssl` option turned on (which is the default), you will also need to comply with OpenSSL's Apache v2 license, which in practice means that the resulting binaries are licensed under GPLv3.
+> [!WARNING]
+> **Hardware validation is still pending.** The NRO and release package are
+> built and checked on the host, but the final package has not run on a physical
+> Switch yet. Back up your SD card before testing and expect first-boot issues.
 
-## Bindings
-Bindings provide the glue code for an interpreted language environment to run game scripts in. mkxp-z focuses on MRI and as such the mruby and null bindings are not included.
+> [!NOTE]
+> **This repository remains a mkxp-z fork.** The original desktop
+> documentation for Windows, Linux and macOS is kept in
+> [README-desktop.md](README-desktop.md). The Switch build is additive; the
+> desktop mkxp-z build paths are unchanged.
 
-## Midi music
+---
 
-mkxp doesn't come with a soundfont by default, so you will have to supply it yourself (set its path in the config). Playback has been tested and should work reasonably well with all RTP assets.
+## What it is
 
-You can use this public domain soundfont: [GMGSx.sf2](https://www.dropbox.com/s/qxdvoxxcexsvn43/GMGSx.sf2?dl=0)
+mkxp-z for Nintendo Switch is a homebrew `.nro` running the real mkxp-z engine
+natively on Horizon. It does not emulate a PC: the same RGSS interpreter,
+rendering, audio and filesystem layers are built with devkitA64 and libnx.
 
-## macOS Controller Support
+A game picker lists the games found on the SD card, so one NRO can launch any
+number of RPG Maker projects. The Ruby 3.1 runtime and its standard library are
+inside the NRO's RomFS; games only need their own folder.
 
-Binding controller buttons on macOS is slightly different depending on which version you are running. Binding specific buttons requires different versions of the operating system:
+## Features
 
-+ **Thumbstick Button (L3/R3, LS/RS, L↓/R↓)**: macOS Mojave 10.14.1+
-+ **Start/Select (Options/Share, Menu/Back, Plus/Minus)**: macOS Catalina 10.15+
-+ **Home (Guide, PS)**: macOS Big Sur 11.0+
+| | What to expect |
+| :--- | :--- |
+| Native Switch homebrew | A libnx `.nro` built with devkitA64, SDL2, OpenAL Soft and the mkxp-z engine. No emulator. |
+| Game picker | Lists every folder under `sdmc:/switch/mkxp-z/Games/` that contains a `Game.ini`, sorted by most recently played. |
+| Ruby runtime | Ruby 3.1 linked statically, including the C extensions and the Ruby standard library packed into the NRO RomFS. |
+| Full-screen rendering | Desktop OpenGL 4.3 compatibility context by default; OpenGL ES 2.0 is available as an opt-in build. |
+| Controller and touch | Switch pad input, touch scrolling, and editable controller profiles from the picker. |
+| Fast-forward | Games using Marin's fast-forward script get even 60/40 fps pacing instead of the original stutter. |
+| Faster map transfers | Incremental garbage collection for `RPG::Cache.clear`, spreading the collection over several frames. |
+| CPU boost | Runs at 1785 MHz while a game is active. Create `sdmc:/switch/mkxp-z/noboost.txt` to keep the stock clock. |
+| Logs | A normal log on every launch, a boot breadcrumb log, and detailed tracing with `debug.txt`. |
 
-Technically, while SDL itself might support these buttons, the keybinding menu had to be rewritten in Cocoa in a hurry, as switching away from native OpenGL broke the original keybinding menu. (ANGLE is used instead, to prevent crashing on Apple Silicon releases of macOS, and to help mkxp switch to Metal)
+## Install
 
-## Fonts
+The release ZIP (`mkxp-z-Switch.zip`) is an SD-root package:
 
-In the RMXP version of RGSS, fonts are loaded directly from system specific search paths (meaning they must be installed to be available to games). Because this whole thing is a giant platform-dependent headache, Ancurio decided to implement the behavior Enterbrain thankfully added in VX Ace: loading fonts will automatically search a folder called "Fonts", which obeys the default searchpath behavior (ie. it can be located directly in the game folder, or an RTP).
+```text
+switch/
+  mkxp-z.nro
+  mkxp-z/
+    README.txt
+    LICENSE.txt
+    Games/
+      PUT GAMES HERE.txt
+```
 
-If a requested font is not found, no error is generated. Instead, a built-in font is used. By default, this font is Liberation Sans.
+1. Extract the `switch` folder to the **root** of the SD card.
+2. Put each game in its own folder:
 
-## What doesn't work
+   ```text
+   sdmc:/switch/mkxp-z/Games/My Game/Game.ini
+   sdmc:/switch/mkxp-z/Games/My Game/Data/...
+   ```
 
-* wma audio files
-* Creating Bitmaps with sizes greater than your hardware's texture size limit.
-  * To find the limit of various GPU's, [the OpenGL Hardware Database](https://opengl.gpuinfo.org/displaycapability.php?name=GL_MAX_TEXTURE_SIZE) is useful.
-  * Modern GPU's tend to have a limit of 32 kibipixels for AMD and NVIDIA, 16 kibipixels for Mali, Intel, Apple, and LLVMpipe, and 8 kibipixels for PowerVR. You should check the above database to be sure.
-  * There is an exception to this, called *mega surface*. When a Bitmap bigger than the texture limit is created from a file, it is not stored in VRAM, but regular RAM. Its sole purpose is to be used as a tileset bitmap. Any other operation to it (besides blitting to a regular Bitmap) will result in an error.
- 
-## Notable Thanks
+3. On the Switch, hold **R** while opening any installed game to start the
+   Homebrew Menu, then choose `mkxp-z.nro`. Do not start it from the Album: the
+   Album runs homebrew in applet mode with too little memory for large games.
 
-+ Ancurio, who wrote mkxp in the first place
-+ Savordez and Aeodyn for making stuff work on Windows
-+ Eblo for the `Graphics.play_movie` implementation
-+ basically anyone else with commits in here or that reported problems to me
+A `mkxp.json` next to the game's `Game.ini` is read as usual. The game keeps its
+own save files; mkxp-z does not ship or manage saves.
+
+### Updating
+
+Replace `sdmc:/switch/mkxp-z.nro` with the new NRO. Games, saves and
+`sdmc:/switch/mkxp-z/controls.json` stay where they are. If a release changes
+the game-facing runtime, the release notes will say so.
+
+## Controls
+
+### Game picker
+
+| Input | Action |
+| :--- | :--- |
+| D-pad / left stick | Move the selection. |
+| A | Start the selected game, or open Settings. |
+| B or + | Exit to the Homebrew Menu. |
+| Touch | Tap a game to select it, tap it again to start; drag the list to scroll. |
+
+The Settings tile edits controller profiles. Profiles are saved to
+`sdmc:/switch/mkxp-z/controls.json`.
+
+### In game
+
+| Input | Action |
+| :--- | :--- |
+| ZL | Soft-reset prompt (Yes/No), from any game screen. |
+| HOME | Open the system menu. |
+| Close the game | Return to the game picker. Exiting the picker returns to the Homebrew Menu. |
+
+The exact bindings inside a game follow mkxp-z's normal keyboard and controller
+mappings; the picker profiles can remap the Switch buttons.
+
+## Logs
+
+Every launch normally writes:
+
+```text
+sdmc:/mkxpz_log.txt
+sdmc:/mkxpz_boot.log
+```
+
+For detailed tracing, create an empty file:
+
+```text
+sdmc:/switch/mkxp-z/debug.txt
+```
+
+and reproduce the problem. The log then includes slow-frame, memory and audio
+diagnostics in `sdmc:/mkxpz_mem.log`. Delete `debug.txt` afterwards.
+
+See [switch/DEBUGGING.md](switch/DEBUGGING.md) for the complete log reference,
+crash reports and the flag files.
+
+## Status
+
+| Area | Status |
+| :--- | :--- |
+| Switch NRO build | Complete |
+| Switch release package | Complete; checked on the host |
+| Ruby 3.1 static extensions and stdlib | Linked/packed and verified in the NRO RomFS |
+| Game picker, touch and controller profiles | Implemented |
+| Fast-forward, cache GC and preload scripts | Implemented |
+| Hardware boot and game test | Pending |
+| Desktop mkxp-z builds | Unchanged |
+
+## Building
+
+The detailed build and packaging guide is in
+[switch/README.md](switch/README.md). The short version, from a devkitPro
+MSYS2 shell:
+
+```bash
+export DEVKITPRO=/opt/devkitpro
+export PATH=/opt/devkitpro/msys2/mingw64/bin:/opt/devkitpro/msys2/usr/bin:/opt/devkitpro/tools/bin:/opt/devkitpro/devkitA64/bin:/opt/devkitpro/portlibs/switch/bin:$PATH
+export YACC=C:/devkitPro/msys2/usr/bin/bison.exe
+
+meson setup --cross-file switch/switch.ini --buildtype release build \
+  -Dsdl_image_system=enabled -Dsdl_ttf_system=enabled \
+  -Dfreetype_system=enabled -Dzlib_system=enabled
+ninja -C build -j8
+```
+
+The output is `build/switch/nro/mkxp-z.nro`. The current build record, including
+hashes, is in
+[switch/FINAL_AUDIT_2026-11-27.md](switch/FINAL_AUDIT_2026-11-27.md).
+
+## Documentation
+
+| Document | Contents |
+| :--- | :--- |
+| [switch/README.md](switch/README.md) | Build environment, exact commands, tests, packaging and release layout. |
+| [switch/DEBUGGING.md](switch/DEBUGGING.md) | Logs, tracing, controller profiles, crashes and `addr2line`. |
+| [docs/SWITCH.md](docs/SWITCH.md) | Runtime architecture: NRO, RomFS, Ruby, game picker and platform layer. |
+| [switch/FINAL_AUDIT_2026-11-27.md](switch/FINAL_AUDIT_2026-11-27.md) | Build audit, hashes and verification record. |
+| [CHANGELOG.md](CHANGELOG.md) | Changes since the previous Switch build. |
+| [AI_DISCLOSURE.md](AI_DISCLOSURE.md) | AI-assisted development disclosure. |
+| [README-desktop.md](README-desktop.md) | Upstream desktop documentation for Windows, Linux and macOS. |
+
+## Licence and credits
+
+mkxp-z is based on mkxp by Ancurio and is distributed under the GNU GPL v2+
+(or v3 where the enabled features require it). See [COPYING](COPYING) for the
+full text and the upstream mkxp-z repository for the complete notices.
+
+The Nintendo Switch port is by
+[GQster](https://github.com/GQster/mkxp-zSwitchPort), built with devkitPro
+(devkitA64, libnx), SDL2, SDL2_image, SDL2_ttf, FreeType, zlib, OpenAL Soft and
+Ruby. The NX port code lives in `switch/`; the Ruby preload scripts live in
+`switch/romfs-root/preload/`.
